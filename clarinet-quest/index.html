@@ -795,7 +795,16 @@ $('btnStart').onclick = async () => {
     $('startOverlay').classList.add('hidden');
     newRound(false);
   } catch (e) {
-    $('micError').textContent = 'I couldn’t use the microphone (' + (e.name || e.message) + '). Please allow microphone access and try again.';
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const inApp = /FBAN|FBAV|Instagram|Line\/|GSA\/|; wv\)|Messenger|Snapchat|TikTok/.test(navigator.userAgent);
+    let help = 'I couldn’t use the microphone (' + (e.name || e.message) + '). ';
+    if (inApp) help += 'This page is open inside another app, which blocks the microphone. Open the link in ' + (ios ? 'Safari' : 'Chrome') + ' instead.';
+    else if (e.name === 'NotAllowedError') help += ios
+      ? 'In Safari, tap “aA” (or the page menu) in the address bar → Website Settings → Microphone → Allow, then reload. Also check iPhone Settings → Safari → Microphone is not set to Deny.'
+      : 'Tap the icon at the left of the address bar → Permissions → Microphone → Allow, then reload. Also check the phone’s Settings → Apps → Chrome → Permissions → Microphone is allowed.';
+    else if (e.name === 'NotFoundError') help += 'No microphone was found on this device.';
+    else help += 'Please allow microphone access and try again.';
+    $('micError').textContent = help;
   }
 };
 $('btnHear').onclick = () => playReference(state.target.midi);
