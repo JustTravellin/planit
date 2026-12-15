@@ -1,0 +1,9 @@
+{
+  "name": "Clarinet Quest",
+  "short_name": "Clarinet Quest",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#3a2d7a",
+  "theme_color": "#3a2d7a",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
