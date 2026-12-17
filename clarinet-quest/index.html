@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#3a2d7a">
+<title>Clarinet Quest</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Music&display=block">
+<style>
+  :root {
+    --bg1: #3a2d7a; --bg2: #1b6ca8; --card: #ffffff; --ink: #1d1b33;
+    --good: #22b07d; --bad: #ef476f; --gold: #ffc93c; --press: #ff8c2b; --soft: #eef0fb;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(160deg, var(--bg1), var(--bg2)); color: var(--ink);
+    min-height: 100%; overscroll-behavior: none; user-select: none; -webkit-user-select: none;
+  }
+  #app { max-width: 480px; margin: 0 auto; padding: max(10px, env(safe-area-inset-top)) 12px 16px; min-height: 100vh; display: flex; flex-direction: column; }
+  .hidden { display: none !important; }
+
+  /* top bar */
+  .topbar { display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 800; }
+  .pill { background: rgba(255,255,255,.16); border-radius: 999px; padding: 6px 11px; font-size: 15px; white-space: nowrap; }
+  .grow { flex: 1; }
+  .iconbtn { background: rgba(255,255,255,.16); border: 0; color: #fff; font-size: 19px; width: 38px; height: 38px; border-radius: 50%; }
+  .levelbar { margin: 10px 2px 8px; color: #fff; }
+  .levelbar .row { display: flex; justify-content: space-between; font-size: 14px; font-weight: 700; opacity: .95; }
+  .track { height: 10px; background: rgba(255,255,255,.2); border-radius: 99px; overflow: hidden; margin-top: 5px; }
+  .fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--gold), #ff7b54); border-radius: 99px; transition: width .6s; }
+
+  .card { background: var(--card); border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.25); padding: 12px; position: relative; }
+  #staffCard { padding: 6px 6px 2px; }
+  #staff { width: 100%; height: auto; display: block; }
+  .prompt { text-align: center; font-size: 20px; font-weight: 800; margin: 4px 0 2px; min-height: 28px; }
+  .sub { text-align: center; font-size: 14px; color: #5a5a7a; min-height: 20px; }
+
+  /* tuner */
+  .tuner { margin: 10px 4px 4px; }
+  .meter { position: relative; height: 16px; background: var(--soft); border-radius: 99px; }
+  .meter .zone { position: absolute; left: 42%; width: 16%; top: 0; bottom: 0; background: #c9f2df; border-radius: 99px; }
+  .meter .needle { position: absolute; top: -4px; width: 6px; height: 24px; border-radius: 3px; background: #888; left: 50%; transform: translateX(-50%); transition: left .08s, background .2s; opacity: .25; }
+  .meter .needle.on { opacity: 1; }
+  .hearing { text-align: center; font-size: 13px; color: #777; margin-top: 4px; min-height: 18px; }
+  .mic { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #bbb; margin-right: 6px; vertical-align: middle; }
+  .mic.live { background: var(--good); box-shadow: 0 0 0 0 rgba(34,176,125,.6); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(34,176,125,.6);} 70% { box-shadow: 0 0 0 10px rgba(34,176,125,0);} 100% { box-shadow: 0 0 0 0 rgba(34,176,125,0);} }
+
+  .btnrow { display: flex; gap: 8px; margin-top: 10px; }
+  button.big { flex: 1; border: 0; border-radius: 16px; padding: 14px 10px; font-size: 17px; font-weight: 800; font-family: inherit; color: #fff; background: #6c5ce7; box-shadow: 0 4px 0 rgba(0,0,0,.18); }
+  button.big:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.18); }
+  button.alt { background: #eef0fb; color: #3a2d7a; }
+  button.go { background: var(--good); }
+  button.warn { background: #ff9f1c; }
+
+  /* feedback panel */
+  #feedback { margin-top: 10px; }
+  .verdict { text-align: center; font-size: 26px; font-weight: 900; }
+  .verdict.good { color: var(--good); }
+  .verdict.bad { color: var(--bad); }
+  .points { text-align: center; font-weight: 800; color: #b8860b; min-height: 22px; }
+  .tip { background: #fff7e0; border-radius: 14px; padding: 8px 12px; margin-top: 8px; font-size: 15px; font-weight: 600; }
+  .fingerwrap { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
+  .fingerwrap svg { width: 40%; height: auto; flex: none; }
+  .howto { font-size: 14px; line-height: 1.45; }
+  .howto b { color: #c25e00; }
+  .howto ul { margin: 4px 0 0; padding-left: 18px; }
+
+  /* overlays */
+  .overlay { position: fixed; inset: 0; background: rgba(20,15,50,.72); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+  .modal { background: #fff; border-radius: 24px; padding: 20px; max-width: 420px; width: 100%; max-height: 90vh; overflow: auto; text-align: center; }
+  .modal h1 { margin: 6px 0; font-size: 30px; }
+  .modal h2 { margin: 6px 0 10px; }
+  .modal p { font-size: 16px; line-height: 1.4; }
+  .bigemoji { font-size: 64px; line-height: 1; }
+  .left { text-align: left; }
+  label.set { display: block; text-align: left; margin: 12px 0; font-weight: 700; font-size: 15px; }
+  label.set input[type=range], label.set select, label.set input[type=text] { width: 100%; margin-top: 6px; font-size: 16px; padding: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; margin: 8px 0; }
+  .chip { border-radius: 10px; padding: 6px 2px; font-weight: 800; font-size: 14px; color: #fff; }
+  .badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .badge { border-radius: 14px; background: var(--soft); padding: 8px 4px; font-size: 12px; font-weight: 700; }
+  .badge .e { font-size: 30px; display: block; }
+  .badge.locked { opacity: .35; filter: grayscale(1); }
+
+  #toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%) translateY(-120px); background: #fff; border-radius: 16px; padding: 10px 16px; font-weight: 800; box-shadow: 0 8px 20px rgba(0,0,0,.3); transition: transform .4s; z-index: 60; display: flex; gap: 10px; align-items: center; max-width: 92vw; }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+  #toast .e { font-size: 28px; }
+  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 40; }
+  .pop { animation: pop .45s ease; }
+  @keyframes pop { 0% { transform: scale(.6); } 60% { transform: scale(1.15);} 100% { transform: scale(1);} }
+  .shake { animation: shake .4s; }
+  @keyframes shake { 0%,100% { transform: translateX(0);} 25% { transform: translateX(-8px);} 75% { transform: translateX(8px);} }
+  #sim { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 4px; }
+  #sim button { font-size: 12px; padding: 6px; border-radius: 8px; border: 1px solid #ccc; background: #fff; }
+  .small { font-size: 12px; color: #888; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <span class="pill" id="scorePill" title="Points">⭐ 0</span>
+    <span class="pill" id="streakPill" title="Streak">🔥 0</span>
+    <span class="grow"></span>
+    <button class="iconbtn" id="btnStats" aria-label="Progress">🏆</button>
+    <button class="iconbtn" id="btnSettings" aria-label="Settings">⚙️</button>
+  </div>
+  <div class="levelbar">
+    <div class="row"><span id="levelName">Level 1</span><span id="levelPct"></span></div>
+    <div class="track"><div class="fill" id="levelFill"></div></div>
+  </div>
+
+  <div class="card" id="mainCard">
+    <div class="prompt" id="prompt">Play this note!</div>
+    <div id="staffCard"><svg id="staff" viewBox="0 0 320 236" aria-label="Music staff"></svg></div>
+    <div class="sub" id="sub"></div>
+    <div class="tuner">
+      <div class="meter"><div class="zone"></div><div class="needle" id="needle"></div></div>
+      <div class="hearing"><span class="mic" id="micDot"></span><span id="hearing">Microphone off</span></div>
+    </div>
+    <div class="btnrow" id="playRow">
+      <button class="big alt" id="btnHear">🔊 Hear it</button>
+      <button class="big alt" id="btnHelp">🤔 Help me</button>
+    </div>
+
+    <div id="feedback" class="hidden">
+      <div class="verdict" id="verdict"></div>
+      <div class="points" id="pointsMsg"></div>
+      <div class="tip hidden" id="tip"></div>
+      <div id="fingerBox" class="hidden">
+        <div class="fingerwrap">
+          <svg id="finger" viewBox="0 0 200 340"></svg>
+          <div class="howto" id="howto"></div>
+        </div>
+      </div>
+      <div class="btnrow">
+        <button class="big warn hidden" id="btnRetry">↻ Try again</button>
+        <button class="big go" id="btnNext">Next ➜</button>
+      </div>
+    </div>
+    <div id="sim" class="hidden"></div>
+  </div>
+  <p class="small" style="color:#dfe3ff;text-align:center;margin-top:12px">Notes are written for B♭ clarinet. Play each one and hold it steady for a moment.</p>
+</div>
+
+<div id="toast"><span class="e" id="toastE"></span><span id="toastT"></span></div>
+<canvas id="confetti"></canvas>
+
+<!-- Start screen -->
+<div class="overlay" id="startOverlay">
+  <div class="modal">
+    <div class="bigemoji">🎵</div>
+    <h1>Clarinet Quest</h1>
+    <p id="welcome">Read the note, play it on your clarinet, and level up!</p>
+    <p class="small">The app needs your microphone so it can hear you play.<br>Nothing is recorded or sent anywhere.</p>
+    <button class="big go" id="btnStart" style="width:100%">▶ Let's play!</button>
+    <p class="small" id="micError" style="color:var(--bad)"></p>
+  </div>
+</div>
+
+<!-- Level up -->
+<div class="overlay hidden" id="levelOverlay">
+  <div class="modal pop">
+    <div class="bigemoji">🚀</div>
+    <h1>Level Up!</h1>
+    <h2 id="lvlTitle"></h2>
+    <p id="lvlText"></p>
+    <svg id="lvlStaff" viewBox="0 0 320 236" style="width:100%"></svg>
+    <button class="big go" id="btnLvlOk" style="width:100%">Let's go!</button>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="overlay hidden" id="statsOverlay">
+  <div class="modal">
+    <h2>🏆 Your Progress</h2>
+    <p id="statsSummary" class="left"></p>
+    <div class="left"><b>Notes</b> <span class="small">(green = mastered)</span></div>
+    <div class="grid" id="noteGrid"></div>
+    <div class="left" style="margin:8px 0"><b>Badges</b></div>
+    <div class="badges" id="badgeGrid"></div>
+    <button class="big" id="btnStatsClose" style="width:100%;margin-top:14px">Close</button>
+  </div>
+</div>
+
+<!-- Settings -->
+<div class="overlay hidden" id="settingsOverlay">
+  <div class="modal">
+    <h2>⚙️ Settings</h2>
+    <label class="set">Player name
+      <input type="text" id="setName" maxlength="20" placeholder="Your name">
+    </label>
+    <label class="set">Level (a grown-up can skip ahead or go back)
+      <select id="setLevel"></select>
+    </label>
+    <label class="set">Microphone sensitivity <span id="sensVal"></span>
+      <input type="range" id="setSens" min="1" max="10" step="1">
+      <span class="small">Turn it up if it can't hear you. Turn it down if it picks up other noises.</span>
+    </label>
+    <label class="set"><input type="checkbox" id="setNames"> Show the note name (an easier mode)</label>
+    <label class="set">Instrument
+      <select id="setInst">
+        <option value="bb">B♭ clarinet (normal)</option>
+        <option value="c">Concert pitch (piano, keyboard, or a C instrument)</option>
+      </select>
+    </label>
+    <button class="big" id="btnSetClose" style="width:100%">Done</button>
+    <button class="big alt" id="btnReset" style="width:100%;margin-top:10px">Reset all progress</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* =========================================================================
+   Music data
+   ========================================================================= */
+const LETTERS = ['C','D','E','F','G','A','B'];
+const LETTER_SEMI = { C:0, D:2, E:4, F:5, G:7, A:9, B:11 };
+
+function parseNote(s) {            // "F#4", "Bb3", "C6"
+  const m = /^([A-G])([#b]?)(-?\d)$/.exec(s);
+  const letter = m[1], acc = m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0, oct = +m[3];
+  return { id: s, letter, acc, oct, midi: 12 * (oct + 1) + LETTER_SEMI[letter] + acc, pos: oct * 7 + LETTERS.indexOf(letter) };
+}
+function noteLabel(n) { return n.letter + (n.acc === 1 ? '♯' : n.acc === -1 ? '♭' : ''); }
+function spellMidi(midi, preferFlat) {
+  const pc = ((midi % 12) + 12) % 12, oct = Math.floor(midi / 12) - 1;
+  const sharp = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  const flat  = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+  return parseNote((preferFlat ? flat : sharp)[pc] + oct);
+}
+
+/* Standard Boehm fingerings for WRITTEN notes on B♭ clarinet.
+   Keys: T thumb hole, R register key, A A-key, Gs G#-key, L1-L3 left holes,
+   LCs left pinky C#/G#, LFs left pinky F#/C#, LE left pinky E/B,
+   SK lowest right side key, R1-R3 right holes, RF right pinky F/C, RE right pinky E/B, RAb right pinky Ab/Eb */
+const ALL6 = ['T','L1','L2','L3','R1','R2','R3'];
+const FINGERINGS = {
+  E3: [...ALL6,'LE'],  F3: [...ALL6,'RF'],  'F#3': [...ALL6,'LFs'], G3: [...ALL6], 'G#3': [...ALL6,'RAb'],
+  A3: ['T','L1','L2','L3','R1','R2'], Bb3: ['T','L1','L2','L3','R1'], B3: ['T','L1','L2','L3','R2'],
+  C4: ['T','L1','L2','L3'], 'C#4': ['T','L1','L2','L3','LCs'], D4: ['T','L1','L2'], Eb4: ['T','L1','L2','SK'],
+  E4: ['T','L1'], F4: ['T'], 'F#4': ['L1'], G4: [], 'G#4': ['Gs'], A4: ['A'], Bb4: ['A','R'],
+  B4: ['R',...ALL6,'LE'], C5: ['R',...ALL6,'RF'], 'C#5': ['R',...ALL6,'LFs'], D5: ['R',...ALL6], Eb5: ['R',...ALL6,'RAb'],
+  E5: ['R','T','L1','L2','L3','R1','R2'], F5: ['R','T','L1','L2','L3','R1'], 'F#5': ['R','T','L1','L2','L3','R2'],
+  G5: ['R','T','L1','L2','L3'], 'G#5': ['R','T','L1','L2','L3','LCs'], A5: ['R','T','L1','L2'], Bb5: ['R','T','L1','L2','SK'],
+  B5: ['R','T','L1'], C6: ['R','T'],
+  D6: ['R','T','L2','L3','R1','R2','RAb'], E6: ['R','T','L2','L3','R1','RAb'], F6: ['R','T','L2','R1','RAb'], G6: ['R','T','L2','R1','R2','RAb'],
+};
+
+const LEVELS = [
+  { name: 'First Notes',        notes: ['G4','F4','E4'],            msg: 'Open G, thumb F and first-finger E. These are your first notes!' },
+  { name: 'Left Hand Hero',     notes: ['D4','C4'],                 msg: 'Add your left-hand fingers to go down.' },
+  { name: 'Throat Tones',       notes: ['A4','G#4','F#4','Bb4'],    msg: 'The little keys at the top of the clarinet.' },
+  { name: 'Right Hand Joins In',notes: ['B3','Bb3','A3','G3'],      msg: 'Now your right hand helps out!' },
+  { name: 'Deep Down Low',      notes: ['F3','E3','C#4','Eb4'],     msg: 'The lowest notes, using your pinky keys.' },
+  { name: 'Over the Break!',    notes: ['B4','C5','D5'],            msg: 'Keep every hole covered and press the register key. This is a big moment!' },
+  { name: 'Clarion Climb',      notes: ['E5','F5','G5'],            msg: 'Higher notes, using the same fingers as the low ones plus the register key.' },
+  { name: 'Up in the Clouds',   notes: ['A5','B5','C6'],            msg: 'Top of the staff and above!' },
+  { name: 'Sharps & Flats Pro', notes: ['F#3','G#3','C#5','Eb5','F#5','G#5','Bb5'], msg: 'All the in-between notes.' },
+  { name: 'Altissimo Ace',      notes: ['D6','E6','F6','G6'],       msg: 'The really high notes. Wow!' },
+];
+
+const KEY_WORDS = {
+  T: 'Left thumb: cover the thumb hole', R: 'Left thumb: press the register key', A: 'Left first finger: press the A key (top)',
+  Gs: 'Left first finger: press the G♯ key (side)', L1: 'Left first finger: cover the hole', L2: 'Left middle finger: cover the hole',
+  L3: 'Left ring finger: cover the hole', LCs: 'Left pinky: C♯/G♯ key', LFs: 'Left pinky: F♯/C♯ key', LE: 'Left pinky: E/B key',
+  SK: 'Right first finger (its side): bottom side key', R1: 'Right first finger: cover the hole', R2: 'Right middle finger: cover the hole',
+  R3: 'Right ring finger: cover the hole', RF: 'Right pinky: F/C key', RE: 'Right pinky: E/B key', RAb: 'Right pinky: A♭/E♭ key',
+};
+
+/* =========================================================================
+   Saved state
+   ========================================================================= */
+const STORE = 'clarinetQuest.v1';
+const defaultState = () => ({ name: '', level: 0, maxLevel: 0, score: 0, streak: 0, bestStreak: 0, totalCorrect: 0, totalTries: 0,
+  inTune: 0, notes: {}, badges: {}, recent: [], sens: 5, showNames: false, inst: 'bb', days: [], dayStreak: 0 });
+let S;
+try { S = Object.assign(defaultState(), JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) { S = defaultState(); }
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} };
+const ns = id => (S.notes[id] ||= { tries: 0, correct: 0, m: 0, lastWrong: 0 });
+
+/* =========================================================================
+   Staff drawing (SVG)
+   ========================================================================= */
+const SVGNS = 'http://www.w3.org/2000/svg';
+const STAFF = { bottomY: 158, half: 8, left: 8, right: 312 };
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const posY = pos => STAFF.bottomY - (pos - 30) * STAFF.half;   // pos 30 = E4 = bottom line
+
+function drawStaff(svg, notes) {
+  svg.innerHTML = '';
+  for (let i = 0; i < 5; i++) {
+    const y = STAFF.bottomY - i * 16;
+    el('line', { x1: STAFF.left, x2: STAFF.right, y1: y, y2: y, stroke: '#222', 'stroke-width': 1.6 }, svg);
+  }
+  // treble clef: the glyph's baseline sits on the G line (pos 32)
+  el('text', { x: 14, y: posY(32), 'font-size': 66, 'font-family': '"Noto Music", "Bravura", "Apple Symbols", "Segoe UI Symbol", serif', fill: '#222' }, svg, '\u{1D11E}');
+  const low = Math.min(99, ...notes.map(n => n.note.pos));
+  notes.forEach(n => drawNote(svg, Object.assign({ labelY: low < 26 && n.note.pos < 42 ? 18 : 230 }, n)));
+}
+
+function drawNote(svg, { note, x, color = '#1d1b33', label, labelColor, labelY }) {
+  const y = posY(note.pos);
+  const g = el('g', { class: 'pop', style: `transform-origin:${x}px ${y}px` }, svg);
+  // ledger lines
+  for (let p = 28; p >= note.pos; p -= 2) ledger(g, x, posY(p));
+  for (let p = 40; p <= note.pos; p += 2) ledger(g, x, posY(p));
+  // whole-note head
+  el('ellipse', { cx: x, cy: y, rx: 11, ry: 7.6, fill: color, transform: `rotate(-18 ${x} ${y})` }, g);
+  el('ellipse', { cx: x, cy: y, rx: 5.2, ry: 3.6, fill: '#fff', transform: `rotate(-55 ${x} ${y})` }, g);
+  if (note.acc) el('text', { x: x - 30, y: y + (note.acc === 1 ? 8 : 5), 'font-size': 30, 'font-weight': 700, fill: color, 'font-family': 'serif' }, g, note.acc === 1 ? '♯' : '♭');
+  if (label) {
+    const ly = labelY;   // kept clear of the staff
+    el('text', { x, y: ly, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 800, fill: labelColor || color, 'font-family': 'system-ui, sans-serif' }, g, label);
+  }
+  function ledger(parent, x, y) { el('line', { x1: x - 18, x2: x + 18, y1: y, y2: y, stroke: '#222', 'stroke-width': 1.6 }, parent); }
+}
+
+/* =========================================================================
+   Fingering diagram (SVG)
+   ========================================================================= */
+function drawFingering(svg, id) {
+  const on = new Set(FINGERINGS[id] || []);
+  svg.innerHTML = '';
+  const PRESS = '#ff8c2b', OPEN = '#ffffff', KEY = '#d9dbe8';
+  // body
+  el('rect', { x: 84, y: 6, width: 32, height: 300, rx: 10, fill: '#2d2a3e' }, svg);
+  el('path', { d: 'M84 296 Q78 334 66 336 L134 336 Q122 334 116 296 Z', fill: '#2d2a3e' }, svg);
+  el('rect', { x: 92, y: 0, width: 16, height: 10, rx: 3, fill: '#555' }, svg);
+  // back-of-clarinet panel: thumb + register
+  el('text', { x: 30, y: 26, 'text-anchor': 'middle', 'font-size': 10, fill: '#666', 'font-weight': 700 }, svg, 'back');
+  el('rect', { x: 14, y: 30, width: 32, height: 70, rx: 8, fill: '#f0f1f8', stroke: '#ccd', 'stroke-dasharray': '3 3' }, svg);
+  key('R', 20, 36, 20, 12, 'reg');
+  hole('T', 30, 74, 11);
+  // top keys
+  key('A', 89, 16, 22, 9);
+  key('Gs', 120, 34, 22, 9, 'G♯');
+  label('A', 79, 23, 'end');
+  // left hand holes
+  hole('L1', 100, 58); hole('L2', 100, 90); hole('L3', 100, 122);
+  // left pinky keys
+  key('LCs', 50, 140, 28, 11, 'C♯/G♯');
+  key('LFs', 50, 155, 28, 11, 'F♯/C♯');
+  key('LE', 50, 170, 28, 11, 'E/B');
+  label('left pinky', 64, 194, 'middle');
+  // right side keys
+  [[0,150],[0,163],[0,176]].forEach(([dx, y]) => el('rect', { x: 124, y, width: 18, height: 9, rx: 4, fill: KEY }, svg));
+  key('SK', 124, 189, 18, 9);
+  label('side keys', 148, 170, 'start');
+  // right hand holes
+  hole('R1', 100, 210); hole('R2', 100, 242); hole('R3', 100, 274);
+  // right pinky keys
+  key('RF', 126, 286, 28, 11, 'F/C');
+  key('RE', 126, 301, 28, 11, 'E/B');
+  key('RAb', 126, 316, 28, 11, 'A♭/E♭');
+  label('right pinky', 196, 280, 'end');
+  // hand labels
+  el('text', { x: 196, y: 92, 'text-anchor': 'end', 'font-size': 11, fill: '#3a2d7a', 'font-weight': 800 }, svg, 'LEFT');
+  el('text', { x: 196, y: 244, 'text-anchor': 'end', 'font-size': 11, fill: '#3a2d7a', 'font-weight': 800 }, svg, 'RIGHT');
+
+  function hole(k, cx, cy, r = 12) {
+    el('circle', { cx, cy, r, fill: on.has(k) ? PRESS : OPEN, stroke: on.has(k) ? '#c25e00' : '#9a98b0', 'stroke-width': 2.5 }, svg);
+  }
+  function key(k, x, y, w, h, txt) {
+    el('rect', { x, y, width: w, height: h, rx: h / 2, fill: on.has(k) ? PRESS : KEY, stroke: on.has(k) ? '#c25e00' : '#aaa', 'stroke-width': 1.2 }, svg);
+    if (txt) el('text', { x: x + w / 2, y: y + h - 2.5, 'text-anchor': 'middle', 'font-size': 7.5, 'font-weight': 800, fill: on.has(k) ? '#fff' : '#555' }, svg, txt);
+  }
+  function label(t, x, y, anchor) { el('text', { x, y, 'text-anchor': anchor, 'font-size': 9, fill: '#777', 'font-weight': 700 }, svg, t); }
+}
+
+function fingeringWords(id) {
+  const keys = FINGERINGS[id] || [];
+  if (!keys.length) return '<b>Nothing pressed!</b> Hold the clarinet with your thumbs only. This is “open G”.';
+  const order = ['R','T','A','Gs','L1','L2','L3','LCs','LFs','LE','SK','R1','R2','R3','RF','RE','RAb'];
+  return '<ul>' + order.filter(k => keys.includes(k)).map(k => '<li>' + KEY_WORDS[k] + '</li>').join('') + '</ul>';
+}
+
+/* =========================================================================
+   Pitch detection (YIN)
+   ========================================================================= */
+let audioCtx = null, analyser = null, buf = null, micStream = null;
+const listen = { armed: false, quietSince: 0, frames: [], muteUntil: 0, active: false };
+
+async function startMic() {
+  audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') await audioCtx.resume();
+  micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  const src = audioCtx.createMediaStreamSource(micStream);
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 2048;
+  src.connect(analyser);
+  buf = new Float32Array(analyser.fftSize);
+  document.getElementById('micDot').classList.add('live');
+  requestAnimationFrame(tick);
+}
+
+function yin(data, sr) {
+  const W = data.length >> 1, minLag = Math.floor(sr / 1700), maxLag = Math.min(W - 1, Math.floor(sr / 120));
+  const d = new Float32Array(maxLag + 2);
+  for (let tau = 1; tau <= maxLag + 1; tau++) {
+    let s = 0;
+    for (let i = 0; i < W; i++) { const v = data[i] - data[i + tau]; s += v * v; }
+    d[tau] = s;
+  }
+  let run = 0; d[0] = 1;
+  for (let tau = 1; tau <= maxLag + 1; tau++) { run += d[tau]; d[tau] = run ? d[tau] * tau / run : 1; }
+  let tau = -1;
+  for (let t = minLag; t <= maxLag; t++) {
+    if (d[t] < 0.15) { while (t + 1 <= maxLag && d[t + 1] < d[t]) t++; tau = t; break; }
+  }
+  if (tau < 0) return null;
+  const a = d[tau - 1], b = d[tau], c = d[tau + 1];
+  const shift = (a - 2 * b + c) ? (a - c) / (2 * (a - 2 * b + c)) : 0;
+  return { freq: sr / (tau + shift), clarity: 1 - b };
+}
+
+const gate = () => 0.045 / Math.pow(1.6, S.sens);   // sensitivity 1..10
+
+function tick() {
+  requestAnimationFrame(tick);
+  analyser.getFloatTimeDomainData(buf);
+  let rms = 0; for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+  rms = Math.sqrt(rms / buf.length);
+  handleFrame(rms > gate() ? yin(buf, audioCtx.sampleRate) : null, rms);
+}
+
+const needle = document.getElementById('needle');
+const hearing = document.getElementById('hearing');
+function freqToMidi(f) { return 69 + 12 * Math.log2(f / 440); }
+const transpose = () => (S.inst === 'bb' ? 2 : 0);  // written = concert + 2 on B♭ clarinet
+
+function handleFrame(p, rms) {
+  const now = performance.now();
+  const valid = p && p.freq > 120 && p.freq < 1700;
+  if (now < listen.muteUntil) { listen.frames = []; return; }
+  if (!valid) {
+    if (!listen.quietSince) listen.quietSince = now;
+    if (!listen.armed && listen.active && now - listen.quietSince > 120) { listen.armed = true; setHearing('Listening… 👂'); }
+    listen.frames = [];
+    needle.classList.remove('on');
+    return;
+  }
+  listen.quietSince = 0;
+  const midiF = freqToMidi(p.freq) + transpose();
+  const near = Math.round(midiF), cents = (midiF - near) * 100;
+  // tuner needle shows how in tune the note is
+  needle.classList.add('on');
+  needle.style.left = (50 + Math.max(-50, Math.min(50, cents))) + '%';
+  needle.style.background = Math.abs(cents) < 12 ? 'var(--good)' : Math.abs(cents) < 30 ? '#ffb703' : 'var(--bad)';
+  if (!listen.active) return;
+  if (!listen.armed) { setHearing('Stop, then play the new note'); return; }
+  setHearing(S.showNames || state.phase !== 'ask' ? 'Hearing ' + noteLabel(spellMidi(near, state.target && state.target.acc < 0)) : 'Hearing you… keep it steady 🎶');
+  listen.frames.push({ t: now, near, midiF });
+  // keep about 0.45 s of history
+  while (listen.frames.length && now - listen.frames[0].t > 450) listen.frames.shift();
+  const fr = listen.frames;
+  if (fr.length >= 8 && now - fr[0].t > 380) {
+    const counts = {};
+    fr.forEach(f => counts[f.near] = (counts[f.near] || 0) + 1);
+    const [best, n] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+    if (n / fr.length >= 0.8) {
+      const sel = fr.filter(f => f.near == best).map(f => f.midiF).sort((a, b) => a - b);
+      const med = sel[sel.length >> 1];
+      listen.frames = [];
+      onNotePlayed(+best, (med - best) * 100);
+    }
+  }
+}
+function setHearing(t) { hearing.textContent = t; }
+
+/* =========================================================================
+   Sounds (synth): reference note + rewards. Mutes the mic while playing.
+   ========================================================================= */
+function tone(freq, start, dur, type = 'triangle', vol = 0.18) {
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, start); g.gain.linearRampToValueAtTime(vol, start + 0.02);
+  g.gain.setValueAtTime(vol, start + dur - 0.08); g.gain.linearRampToValueAtTime(0, start + dur);
+  o.connect(g).connect(audioCtx.destination); o.start(start); o.stop(start + dur + 0.02);
+}
+function muteFor(sec) { listen.muteUntil = Math.max(listen.muteUntil, performance.now() + sec * 1000 + 350); listen.armed = false; }
+function playReference(writtenMidi) {
+  if (!audioCtx) return;
+  const concert = writtenMidi - transpose();
+  const f = 440 * Math.pow(2, (concert - 69) / 12), t = audioCtx.currentTime + 0.02;
+  // a reedy sound: odd harmonics (like a clarinet)
+  [[1, .22], [3, .07], [5, .035], [7, .015]].forEach(([h, v]) => tone(f * h, t, 1.3, 'sine', v));
+  muteFor(1.35);
+}
+function chime(good) {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime + 0.01;
+  if (good) { [784, 988, 1175, 1568].forEach((f, i) => tone(f, t + i * 0.08, 0.18, 'triangle', 0.12)); muteFor(0.5); }
+  else { tone(330, t, 0.18, 'sine', 0.12); tone(262, t + 0.16, 0.28, 'sine', 0.12); muteFor(0.5); }
+}
+
+/* =========================================================================
+   Adaptive game logic
+   ========================================================================= */
+const state = { target: null, phase: 'ask', shownAt: 0, retry: false, helped: false, lastId: null, easyRun: 0 };
+const pool = () => LEVELS.slice(0, S.level + 1).flatMap((L, i) => L.notes.map(id => ({ id, lvl: i })));
+
+function pickNote() {
+  const notes = pool().filter(n => n.id !== state.lastId);
+  const recent = S.recent.slice(-6), recentMiss = recent.filter(r => !r).length;
+  // Struggling? Give a couple of confidence-builders from well-known notes.
+  if (recentMiss >= 3 && state.easyRun === 0) state.easyRun = 2;
+  let weights;
+  if (state.easyRun > 0) {
+    state.easyRun--;
+    weights = notes.map(n => 0.15 + ns(n.id).m * (n.lvl < S.level ? 1.5 : 0.6));
+  } else {
+    weights = notes.map(n => {
+      const st = ns(n.id), isNew = n.lvl === S.level;
+      let w = (isNew ? 3 : 1) * (1.25 - st.m);          // weaker notes come up more often
+      if (st.tries < 2 && isNew) w += 1.5;               // introduce new notes
+      if (st.lastWrong && Date.now() - st.lastWrong < 120000) w += 0.8;  // revisit recent mistakes
+      return Math.max(0.08, w);
+    });
+  }
+  let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < notes.length; i++) { r -= weights[i]; if (r <= 0) return notes[i].id; }
+  return notes[notes.length - 1].id;
+}
+
+function levelProgress() {
+  const L = LEVELS[S.level];
+  const per = L.notes.map(id => { const st = ns(id); return Math.min(1, st.m / 0.75) * Math.min(1, st.tries / 3); });
+  return per.reduce((a, b) => a + b, 0) / per.length;
+}
+
+function newRound(sameNote) {
+  if (!sameNote) { const id = pickNote(); state.target = parseNote(id); state.lastId = id; state.helped = false; }
+  state.retry = !!sameNote;
+  state.phase = 'ask';
+  state.shownAt = performance.now();
+  listen.active = true; listen.armed = false; listen.frames = []; listen.quietSince = 0;
+  document.getElementById('feedback').classList.add('hidden');
+  document.getElementById('playRow').classList.remove('hidden');
+  document.getElementById('prompt').textContent = sameNote ? 'Try it one more time!' : pickPrompt();
+  document.getElementById('sub').textContent = S.showNames ? 'This note is ' + noteLabel(state.target) : '';
+  drawStaff(document.getElementById('staff'), [{ note: state.target, x: 170 }]);
+  setHearing('Get ready…');
+  renderTop();
+}
+const PROMPTS = ['Play this note!', 'What note is this? Play it!', 'Your turn!', 'Can you play this one?', 'Show me this note!'];
+const pickPrompt = () => PROMPTS[Math.floor(Math.random() * PROMPTS.length)];
+const PRAISE = ['Awesome!', 'Nailed it!', 'Brilliant!', 'Perfect!', 'You got it!', 'Superstar!', 'Yes!!', 'Fantastic!', 'Spot on!'];
+
+function onNotePlayed(writtenMidi, cents) {
+  if (state.phase !== 'ask') return;
+  state.phase = 'result';
+  listen.active = false;
+  const t = state.target, correct = writtenMidi === t.midi;
+  setHearing(correct ? 'Great playing!' : 'Let’s look at how to play it…');
+  const secs = (performance.now() - state.shownAt) / 1000;
+  const st = ns(t.id);
+  const fb = document.getElementById('feedback'), verdict = document.getElementById('verdict');
+  const tip = document.getElementById('tip'), pts = document.getElementById('pointsMsg');
+  document.getElementById('playRow').classList.add('hidden');
+  fb.classList.remove('hidden');
+  tip.classList.add('hidden');
+
+  if (!state.retry) {   // only first attempts count toward mastery
+    st.tries++; S.totalTries++;
+    st.m = st.m * 0.65 + (correct && !state.helped ? 0.35 : 0);
+    S.recent.push(correct && !state.helped); if (S.recent.length > 20) S.recent.shift();
+  }
+  markDay();
+
+  if (correct) {
+    chime(true);
+    const inTune = Math.abs(cents) <= 15;
+    if (!state.retry) { st.correct++; S.totalCorrect++; }
+    S.streak = state.helped ? S.streak : S.streak + 1;
+    S.bestStreak = Math.max(S.bestStreak, S.streak);
+    if (inTune) S.inTune++;
+    const mult = S.streak >= 10 ? 3 : S.streak >= 5 ? 2 : 1;
+    const speed = Math.max(0, Math.round(10 - secs * 1.5));
+    let gained = (state.retry || state.helped) ? 5 : (10 + speed + (inTune ? 5 : 0)) * mult;
+    S.score += gained;
+    verdict.textContent = PRAISE[Math.floor(Math.random() * PRAISE.length)] + ' 🎉';
+    verdict.className = 'verdict good pop';
+    pts.textContent = '+' + gained + ' ⭐' + (mult > 1 ? `  (x${mult} streak bonus!)` : '') + (inTune && !state.retry ? '  🎯 in tune!' : '');
+    document.getElementById('prompt').textContent = 'That was ' + noteLabel(t) + '!';
+    drawStaff(document.getElementById('staff'), [{ note: t, x: 170, color: 'var(--good)', label: noteLabel(t) + ' ✔' }]);
+    document.getElementById('fingerBox').classList.add('hidden');
+    document.getElementById('btnRetry').classList.add('hidden');
+    confetti(S.streak >= 5 ? 140 : 70);
+    if (S.streak > 0 && S.streak % 5 === 0) toast('🔥', S.streak + ' in a row! You are on fire!');
+    if (!state.retry && Math.abs(cents) > 30) { tip.textContent = cents > 0 ? 'Right note, a little sharp. Try relaxing your lips a bit.' : 'Right note, a little flat. Try a firmer embouchure and more air.'; tip.classList.remove('hidden'); }
+    autoNext = setTimeout(() => { if (state.phase === 'result') nextOrLevel(); }, 1700);
+  } else {
+    chime(false);
+    if (!state.retry) { st.lastWrong = Date.now(); S.streak = 0; }
+    const played = spellMidi(writtenMidi, t.acc < 0);
+    const sameName = played.letter === t.letter && played.acc === t.acc;
+    const playedName = sameName ? (writtenMidi < t.midi ? 'a lower ' : 'a higher ') + noteLabel(played) : noteLabel(played);
+    verdict.textContent = 'Not quite! 💪';
+    verdict.className = 'verdict bad';
+    document.getElementById('mainCard').classList.add('shake');
+    setTimeout(() => document.getElementById('mainCard').classList.remove('shake'), 450);
+    pts.textContent = '';
+    document.getElementById('prompt').textContent = 'You played ' + playedName + '. The note was ' + noteLabel(t) + '.';
+    const same = played.pos === t.pos;
+    drawStaff(document.getElementById('staff'), [
+      { note: t, x: same ? 140 : 140, color: 'var(--good)', label: 'Goal: ' + noteLabel(t) },
+      { note: played, x: 240, color: 'var(--bad)', label: 'You: ' + noteLabel(played) },
+    ]);
+    const diff = writtenMidi - t.midi;
+    let hint = '';
+    if (diff === -19) hint = 'Right fingers! You just forgot the <b>register key</b> (left thumb). Press it to jump up.';
+    else if (diff === 19) hint = 'You pressed the <b>register key</b>. Let go of it for this note.';
+    else if (Math.abs(diff) === 12) hint = 'Same letter, wrong octave. Check the fingering below.';
+    else if (Math.abs(diff) <= 2) hint = 'So close! Your note was ' + (diff > 0 ? 'a bit higher' : 'a bit lower') + ' than the goal.';
+    else hint = 'Your note was ' + (diff > 0 ? 'higher' : 'lower') + ' than the goal. Follow the orange keys below.';
+    tip.innerHTML = hint; tip.classList.remove('hidden');
+    showFingering(t);
+    document.getElementById('btnRetry').classList.remove('hidden');
+  }
+  checkBadges(correct, t);
+  save(); renderTop();
+}
+let autoNext = 0;
+
+function showFingering(t) {
+  drawFingering(document.getElementById('finger'), t.id);
+  document.getElementById('howto').innerHTML = '<b>How to play ' + noteLabel(t) + ':</b>' + fingeringWords(t.id);
+  document.getElementById('fingerBox').classList.remove('hidden');
+}
+
+function nextOrLevel() {
+  clearTimeout(autoNext);
+  if (S.level < LEVELS.length - 1 && levelProgress() >= 0.999 && recentAccuracy() >= 0.7) {
+    S.level++; S.maxLevel = Math.max(S.maxLevel, S.level); save();
+    showLevelUp();
+  } else newRound(false);
+}
+const recentAccuracy = () => { const r = S.recent.slice(-10); return r.length ? r.filter(Boolean).length / r.length : 0; };
+
+function showLevelUp() {
+  listen.active = false;
+  const L = LEVELS[S.level];
+  document.getElementById('lvlTitle').textContent = 'Level ' + (S.level + 1) + ': ' + L.name;
+  document.getElementById('lvlText').textContent = L.msg + ' New notes:';
+  const svg = document.getElementById('lvlStaff');
+  const n = L.notes.map(parseNote), gap = 220 / n.length;
+  drawStaff(svg, n.map((note, i) => ({ note, x: 95 + gap * i + gap / 2 - 10, label: noteLabel(note), color: '#6c5ce7' })));
+  document.getElementById('levelOverlay').classList.remove('hidden');
+  confetti(220);
+  if (audioCtx) { const t = audioCtx.currentTime; [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, t + i * 0.1, 0.25, 'triangle', 0.12)); }
+  unlock('lvl' + (S.level + 1));
+}
+
+/* =========================================================================
+   Badges & daily streak
+   ========================================================================= */
+const BADGES = [
+  { id: 'first', e: '🎵', name: 'First Note' }, { id: 'streak5', e: '🔥', name: '5 in a Row' }, { id: 'streak15', e: '☄️', name: '15 in a Row' },
+  { id: 'tune10', e: '🎯', name: 'Bullseye x10' }, { id: 'break', e: '🌉', name: 'Over the Break' }, { id: 'c50', e: '🥉', name: '50 Notes' },
+  { id: 'c200', e: '🥈', name: '200 Notes' }, { id: 'c500', e: '🥇', name: '500 Notes' }, { id: 'days3', e: '📅', name: '3-Day Streak' },
+  { id: 'days7', e: '🗓️', name: '7-Day Streak' }, { id: 'comeback', e: '💪', name: 'Comeback Kid' }, { id: 'altissimo', e: '🦅', name: 'Sky High' },
+  ...LEVELS.slice(1).map((L, i) => ({ id: 'lvl' + (i + 2), e: ['🌱','🌿','🌳','⛰️','🌉','🧗','☁️','🎼','👑'][i], name: 'Level ' + (i + 2) })),
+];
+function unlock(id) {
+  if (S.badges[id]) return;
+  const b = BADGES.find(x => x.id === id); if (!b) return;
+  S.badges[id] = Date.now(); save();
+  setTimeout(() => toast(b.e, 'New badge: ' + b.name + '!'), 900);
+}
+function checkBadges(correct, t) {
+  if (!correct) return;
+  unlock('first');
+  if (S.streak >= 5) unlock('streak5');
+  if (S.streak >= 15) unlock('streak15');
+  if (S.inTune >= 10) unlock('tune10');
+  if (t.midi >= 71) unlock('break');
+  if (t.midi >= 86) unlock('altissimo');
+  if (S.totalCorrect >= 50) unlock('c50');
+  if (S.totalCorrect >= 200) unlock('c200');
+  if (S.totalCorrect >= 500) unlock('c500');
+  if (state.retry) unlock('comeback');
+  if (S.dayStreak >= 3) unlock('days3');
+  if (S.dayStreak >= 7) unlock('days7');
+}
+function markDay() {
+  const d = new Date().toISOString().slice(0, 10);
+  if (S.days[S.days.length - 1] === d) return;
+  const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+  S.dayStreak = S.days[S.days.length - 1] === y ? S.dayStreak + 1 : 1;
+  S.days.push(d); if (S.days.length > 60) S.days.shift();
+}
+
+/* =========================================================================
+   UI helpers
+   ========================================================================= */
+function renderTop() {
+  document.getElementById('scorePill').textContent = '⭐ ' + S.score;
+  document.getElementById('streakPill').textContent = '🔥 ' + S.streak;
+  document.getElementById('levelName').textContent = 'Level ' + (S.level + 1) + ': ' + LEVELS[S.level].name;
+  const pct = S.level === LEVELS.length - 1 && levelProgress() >= 1 ? 100 : Math.round(levelProgress() * 100);
+  document.getElementById('levelPct').textContent = pct + '%';
+  document.getElementById('levelFill').style.width = pct + '%';
+}
+let toastT = 0;
+function toast(e, text) {
+  document.getElementById('toastE').textContent = e; document.getElementById('toastT').textContent = text;
+  const t = document.getElementById('toast'); t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+// confetti
+const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+let parts = [], confettiRunning = false;
+function confetti(n) {
+  cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio;
+  const colors = ['#ffc93c', '#ff6b6b', '#22b07d', '#4d96ff', '#c77dff', '#ff8c2b'];
+  for (let i = 0; i < n; i++) parts.push({ x: cv.width / 2, y: cv.height * 0.35, vx: (Math.random() - .5) * 26 * devicePixelRatio, vy: (-Math.random() * 22 - 6) * devicePixelRatio, r: (4 + Math.random() * 5) * devicePixelRatio, c: colors[i % colors.length], a: Math.random() * 6, life: 0 });
+  if (!confettiRunning) { confettiRunning = true; requestAnimationFrame(stepConfetti); }
+}
+function stepConfetti() {
+  cx.clearRect(0, 0, cv.width, cv.height);
+  parts.forEach(p => { p.vy += 0.9 * devicePixelRatio; p.vx *= 0.985; p.x += p.vx; p.y += p.vy; p.a += 0.2; p.life++;
+    cx.save(); cx.translate(p.x, p.y); cx.rotate(p.a); cx.fillStyle = p.c; cx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); cx.restore(); });
+  parts = parts.filter(p => p.y < cv.height + 40 && p.life < 200);
+  if (parts.length) requestAnimationFrame(stepConfetti); else { confettiRunning = false; cx.clearRect(0, 0, cv.width, cv.height); }
+}
+
+/* stats screen */
+function openStats() {
+  const acc = S.totalTries ? Math.round(100 * S.totalCorrect / S.totalTries) : 0;
+  document.getElementById('statsSummary').innerHTML =
+    `${S.name ? '<b>' + escapeHtml(S.name) + '</b><br>' : ''}⭐ ${S.score} points &nbsp; ✅ ${S.totalCorrect} correct (${acc}%)<br>🔥 Best streak: ${S.bestStreak} &nbsp; 📅 Days in a row: ${S.dayStreak || 0}`;
+  const grid = document.getElementById('noteGrid'); grid.innerHTML = '';
+  LEVELS.forEach((L, li) => L.notes.forEach(id => {
+    const st = ns(id), n = parseNote(id), d = document.createElement('div');
+    d.className = 'chip';
+    d.textContent = noteLabel(n) + n.oct;
+    d.style.background = li > S.level ? '#c9c9d6' : st.tries === 0 ? '#9aa0c8' : st.m >= 0.75 ? 'var(--good)' : st.m >= 0.4 ? '#ffb703' : 'var(--bad)';
+    d.title = st.correct + '/' + st.tries;
+    grid.appendChild(d);
+  }));
+  const bg = document.getElementById('badgeGrid'); bg.innerHTML = '';
+  BADGES.forEach(b => { const d = document.createElement('div'); d.className = 'badge' + (S.badges[b.id] ? '' : ' locked'); d.innerHTML = `<span class="e">${b.e}</span>${b.name}`; bg.appendChild(d); });
+  document.getElementById('statsOverlay').classList.remove('hidden');
+}
+const escapeHtml = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* settings */
+function openSettings() {
+  document.getElementById('setName').value = S.name;
+  const sel = document.getElementById('setLevel'); sel.innerHTML = '';
+  LEVELS.forEach((L, i) => { const o = document.createElement('option'); o.value = i; o.textContent = (i + 1) + '. ' + L.name; sel.appendChild(o); });
+  sel.value = S.level;
+  document.getElementById('setSens').value = S.sens; document.getElementById('sensVal').textContent = S.sens;
+  document.getElementById('setNames').checked = S.showNames;
+  document.getElementById('setInst').value = S.inst;
+  listen.active = false;
+  document.getElementById('settingsOverlay').classList.remove('hidden');
+}
+function closeSettings() {
+  S.name = document.getElementById('setName').value.trim();
+  const lvl = +document.getElementById('setLevel').value;
+  const changed = lvl !== S.level;
+  S.level = lvl; S.maxLevel = Math.max(S.maxLevel, lvl);
+  S.sens = +document.getElementById('setSens').value;
+  S.showNames = document.getElementById('setNames').checked;
+  S.inst = document.getElementById('setInst').value;
+  save();
+  document.getElementById('settingsOverlay').classList.add('hidden');
+  if (changed || state.phase === 'ask') newRound(false); else renderTop();
+}
+
+/* =========================================================================
+   Wire up
+   ========================================================================= */
+const $ = id => document.getElementById(id);
+$('btnStart').onclick = async () => {
+  try {
+    if (!SIM) await startMic();
+    $('startOverlay').classList.add('hidden');
+    newRound(false);
+  } catch (e) {
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const inApp = /FBAN|FBAV|Instagram|Line\/|GSA\/|; wv\)|Messenger|Snapchat|TikTok/.test(navigator.userAgent);
+    let help = 'I couldn’t use the microphone (' + (e.name || e.message) + '). ';
+    if (inApp) help += 'This page is open inside another app, which blocks the microphone. Open the link in ' + (ios ? 'Safari' : 'Chrome') + ' instead.';
+    else if (e.name === 'NotAllowedError') help += ios
+      ? 'In Safari, tap “aA” (or the page menu) in the address bar → Website Settings → Microphone → Allow, then reload. Also check iPhone Settings → Safari → Microphone is not set to Deny.'
+      : 'Tap the icon at the left of the address bar → Permissions → Microphone → Allow, then reload. Also check the phone’s Settings → Apps → Chrome → Permissions → Microphone is allowed.';
+    else if (e.name === 'NotFoundError') help += 'No microphone was found on this device.';
+    else help += 'Please allow microphone access and try again.';
+    $('micError').textContent = help;
+  }
+};
+$('btnHear').onclick = () => playReference(state.target.midi);
+$('btnHelp').onclick = () => {
+  state.helped = true;
+  showFingering(state.target);
+  $('feedback').classList.remove('hidden');
+  $('verdict').textContent = ''; $('pointsMsg').textContent = '';
+  $('tip').innerHTML = 'This note is <b>' + noteLabel(state.target) + '</b>. Use the orange keys, then play it!';
+  $('tip').classList.remove('hidden');
+  $('btnRetry').classList.add('hidden');
+  $('playRow').classList.add('hidden');
+  playReference(state.target.midi);
+};
+$('btnRetry').onclick = () => newRound(true);
+$('btnNext').onclick = () => { if (state.phase === 'ask') { state.phase = 'result'; S.streak = 0; save(); newRound(false); } else nextOrLevel(); };
+$('btnLvlOk').onclick = () => { $('levelOverlay').classList.add('hidden'); newRound(false); };
+$('btnStats').onclick = () => { listen.active = false; openStats(); };
+$('btnStatsClose').onclick = () => { $('statsOverlay').classList.add('hidden'); if (state.phase === 'ask' && state.target) { listen.active = true; listen.armed = false; } };
+$('btnSettings').onclick = openSettings;
+$('btnSetClose').onclick = closeSettings;
+$('setSens').oninput = e => $('sensVal').textContent = e.target.value;
+$('btnReset').onclick = () => { if (confirm('Reset all progress, points and badges?')) { const keep = { sens: S.sens, inst: S.inst, name: S.name }; S = Object.assign(defaultState(), keep); save(); closeSettings(); newRound(false); } };
+if (S.name) $('welcome').textContent = 'Welcome back, ' + S.name + '! Ready to play?';
+renderTop();
+drawStaff($('staff'), []);
+
+/* Simulation mode for testing without a clarinet: add ?sim to the URL */
+const SIM = new URLSearchParams(location.search).has('sim');
+if (SIM) {
+  const box = $('sim'); box.classList.remove('hidden');
+  Object.keys(FINGERINGS).forEach(id => { const b = document.createElement('button'); b.textContent = id; b.onclick = () => { if (!audioCtx) audioCtx = new AudioContext(); listen.active && onNotePlayed(parseNote(id).midi, 0); }; box.appendChild(b); });
+}
+</script>
+</body>
+</html>
